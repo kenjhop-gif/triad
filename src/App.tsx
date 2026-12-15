@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { HashRouter, NavLink, Route, Routes } from 'react-router-dom';
 import { Icon } from './components/Icon';
-import { useSettings, useThemes, useToastHost } from './hooks';
+import { toast, useSettings, useThemes, useToastHost } from './hooks';
 import { applyTheme, BUILTIN_THEMES } from './lib/themes';
 import { Library } from './pages/Library';
 import { SongView } from './pages/SongView';
@@ -11,6 +11,7 @@ import { TunerPage } from './pages/Tuner';
 import { ListenPage } from './pages/Listen';
 import { SettingsPage } from './pages/Settings';
 import { requestPersistence } from './db';
+import { startSync } from './lib/sync';
 
 function ThemeApplier() {
   const settings = useSettings();
@@ -30,6 +31,7 @@ function Toast() {
 export default function App() {
   useEffect(() => {
     requestPersistence();
+    startSync((titles) => toast(`Changed on two devices, kept both versions: ${titles.join(', ')}`));
   }, []);
   return (
     <HashRouter>

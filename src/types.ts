@@ -47,6 +47,8 @@ export interface Song {
   timedChords?: { t: number; chord: string }[];
   /** Step 2: acoustic-mode settings (strum pattern, simplified chords, suggested capo). */
   acoustic?: Record<string, unknown>;
+  /** Set when the song is in Recently deleted. */
+  deletedAt?: number;
 }
 
 export interface ThemeColors {
@@ -66,6 +68,9 @@ export interface Theme {
   fontFamily: string;
   fontSize: number;
   builtIn?: boolean;
+  updatedAt?: number;
+  /** Set when the theme has been deleted (kept so the delete can be undone). */
+  deletedAt?: number;
 }
 
 export interface StoredFile {

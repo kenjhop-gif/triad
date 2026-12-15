@@ -86,7 +86,7 @@ export function EditSong() {
           <button
             className="btn danger"
             onClick={async () => {
-              if (confirm(`Delete "${song.title}"? This can't be undone.`)) {
+              if (confirm(`Delete "${song.title}"? You can restore it from Settings → Recently deleted.`)) {
                 await deleteSong(song.id);
                 toast('Deleted');
                 nav('/', { replace: true });

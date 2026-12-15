@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { db, updateSong } from '../db';
+import { db, saveSetting, updateSong } from '../db';
 import { ChordSheet } from '../components/ChordSheet';
 import { ChordPopup } from '../components/ChordPopup';
 import { ChordDiagram } from '../components/ChordDiagram';
@@ -62,7 +62,8 @@ export function SongView() {
     if (song && loadedFor.current !== song.id) {
       loadedFor.current = song.id;
       setPrefs(song.prefs ?? {});
-      updateSong(song.id, { lastOpenedAt: Date.now() }).catch(() => {});
+      // Opening a song is not an edit, so updatedAt stays put.
+      db.songs.update(song.id, { lastOpenedAt: Date.now() }).catch(() => {});
     }
   }, [song]);
 
@@ -187,7 +188,7 @@ export function SongView() {
           <button
             className={'btn icon' + (settings.showDiagramStrip ? ' on' : '')}
             aria-label="Show chord diagrams"
-            onClick={() => db.settings.put({ key: 'showDiagramStrip', value: !settings.showDiagramStrip })}
+            onClick={() => saveSetting('showDiagramStrip', !settings.showDiagramStrip)}
           >
             <Icon name="chords" />
           </button>

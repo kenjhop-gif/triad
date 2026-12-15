@@ -35,7 +35,7 @@ export async function exportZip(includeOriginals: boolean): Promise<Blob> {
     'library.json': strToU8(JSON.stringify(lib, null, 2)),
   };
   const used = new Set<string>();
-  for (const s of lib.songs) {
+  for (const s of lib.songs.filter((x) => !x.deletedAt)) {
     let base = safeName(`${s.artist ? s.artist + ' - ' : ''}${s.title}`);
     let n = 2;
     while (used.has(base)) base = safeName(`${s.artist ? s.artist + ' - ' : ''}${s.title}`) + ` (${n++})`;
