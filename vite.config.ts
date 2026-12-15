@@ -34,7 +34,7 @@ export default defineConfig({
         share_target: undefined,
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,mjs}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,mjs,mp3}'],
         globIgnores: ['ocr/**'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: 'index.html',

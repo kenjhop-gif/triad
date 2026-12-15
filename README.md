@@ -35,7 +35,7 @@ Code: `src/lib/sync/` (`engine.ts` merge logic, `github.ts` API client, `index.t
 
 - **Lyrics from audio**: with an OpenAI key added in Settings (kept only in this browser; never synced, backed up or committed), the listener sends the audio to Whisper speech-to-text and places each chord over the word being sung when it changes. Songs added by listening also get an "Add lyrics from audio" button on their edit page.
 - **Acoustic mode** (Acoustic chip on any song): chords simplified to open-friendly shapes (extensions dropped, awkward slash chords removed), a capo suggestion that minimises barre chords (with alternatives), and a strumming pattern matched to tempo and time signature (changeable).
-- **Demo playback**: plays the acoustic version on a plucked-string guitar (Karplus–Strong synthesis, no sample downloads) with the chosen strum pattern, a tempo slider, and play/loop of a single section.
+- **Demo playback**: plays the acoustic version on a recorded steel-string acoustic guitar (24 notes in `public/guitar/`, ~400 KB, precached for offline; a generated plucked-string sound is the fallback) with the chosen strum pattern, a tempo slider, and play/loop of a single section.
 
 ## Develop
 
@@ -59,3 +59,7 @@ ChordPro is the internal format; the `chordpro` field holds the body and metadat
 ## Deploy
 
 `.github/workflows/deploy.yml` tests, builds and publishes to GitHub Pages on every push to `main`.
+
+## Credits
+
+Demo guitar samples (`public/guitar/`): steel-string acoustic guitar from the FatBoy soundfont (https://fatboy.site), rendered to MP3 by [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts), licensed [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Files are named by MIDI note number.

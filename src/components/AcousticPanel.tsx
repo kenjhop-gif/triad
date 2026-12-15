@@ -104,6 +104,8 @@ export function AcousticPanel({ song, plan, tuning }: { song: Song; plan: Acoust
   const [loop, setLoop] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [sound, setSound] = useState<'sampled' | 'synth' | null>(null);
   const player = useRef<GuitarPlayer | null>(null);
 
   const { all, sections } = useMemo(() => buildSections(song.chordpro, plan.shape), [song.chordpro, plan]);
@@ -114,6 +116,7 @@ export function AcousticPanel({ song, plan, tuning }: { song: Song; plan: Acoust
     player.current?.close();
     player.current = null;
     setPlaying(false);
+    setSound(null);
   }, [tuning]);
   // Restart on changes that alter what's played
   useEffect(() => {
@@ -126,8 +129,13 @@ export function AcousticPanel({ song, plan, tuning }: { song: Song; plan: Acoust
     return player.current;
   };
 
-  function start() {
+  async function start() {
     const p = getPlayer();
+    if (!sound) {
+      setLoading(true);
+      setSound(await p.prepare());
+      setLoading(false);
+    }
     p.onStep = (i) => setCurrent(all[i]?.shape ?? null);
     p.onEnd = () => {
       setPlaying(false);
@@ -184,8 +192,8 @@ export function AcousticPanel({ song, plan, tuning }: { song: Song; plan: Acoust
       </div>
 
       <div className="player">
-        <button className={'btn' + (playing ? '' : ' primary')} onClick={() => (playing ? stop() : start())} disabled={!all.length}>
-          <Icon name={playing ? 'pause' : 'play'} /> {playing ? 'Stop' : 'Play demo'}
+        <button className={'btn' + (playing ? '' : ' primary')} onClick={() => (playing ? stop() : start())} disabled={!all.length || loading}>
+          <Icon name={playing ? 'pause' : 'play'} /> {loading ? 'Loading guitar…' : playing ? 'Stop' : 'Play demo'}
         </button>
         <span className="now">{current ?? ''}</span>
         <label className="small row" style={{ gap: 6 }}>
@@ -209,6 +217,7 @@ export function AcousticPanel({ song, plan, tuning }: { song: Song; plan: Acoust
       </div>
       <p className="muted small" style={{ margin: '8px 0 0' }}>
         Demo plays each chord for one bar. Guitar only, no vocals.
+        {sound === 'synth' && " Couldn't load the recorded guitar, so this is a generated sound; it will try again next time you're online."}
       </p>
     </div>
   );
