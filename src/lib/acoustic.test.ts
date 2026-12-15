@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { capoOptions, chordDifficulty, shapeFor, simplifyChord, soundingChordCounts, suggestPattern } from './acoustic';
+
+describe('acoustic mode', () => {
+  it('simplifies extended chords', () => {
+    expect(simplifyChord('Cadd9')).toBe('C');
+    expect(simplifyChord('Gmaj9')).toBe('Gmaj7');
+    expect(simplifyChord('Am11')).toBe('Am7');
+    expect(simplifyChord('E9')).toBe('E7');
+    expect(simplifyChord('D6')).toBe('D');
+    expect(simplifyChord('Bm7b5')).toBe('Bm7');
+    expect(simplifyChord('A5')).toBe('A');
+    expect(simplifyChord('Dsus4')).toBe('Dsus4');
+    expect(simplifyChord('G/B')).toBe('G/B');
+    expect(simplifyChord('C/D')).toBe('C');
+  });
+
+  it('suggests a capo that turns barre chords into open shapes', () => {
+    // Song in Bb: Bb, Eb, F, Gm → capo 3 gives G, C, D, Em
+    const best = capoOptions({ Bb: 4, Eb: 2, F: 3, Gm: 1 }, 'Bb')[0];
+    expect(best.capo).toBe(3);
+    expect(best.shapes).toEqual({ Bb: 'G', Eb: 'C', F: 'D', Gm: 'Em' });
+    expect(best.shapeKey).toBe('G');
+  });
+
+  it('keeps no capo when the song is already open', () => {
+    expect(capoOptions({ G: 4, C: 2, D: 3, Em: 1 })[0].capo).toBe(0);
+  });
+
+  it('names shapes the way guitarists do', () => {
+    expect(shapeFor('F#m', 2)).toBe('Em');
+    expect(shapeFor('Ab', 1)).toBe('G');
+    expect(chordDifficulty('C')).toBeLessThan(chordDifficulty('F'));
+  });
+
+  it('counts sounding chords after capo', () => {
+    expect(soundingChordCounts(['G', 'Cadd9', 'G'], 2)).toEqual({ A: 2, D: 1 });
+  });
+
+  it('matches strumming to tempo and feel', () => {
+    expect(suggestPattern(60).id).toBe('arpeggio');
+    expect(suggestPattern(100).id).toBe('folk');
+    expect(suggestPattern(150).id).toBe('driving');
+    expect(suggestPattern(90, '3/4').id).toBe('waltz');
+  });
+});

@@ -33,6 +33,10 @@ Code: `src/lib/sync/` (`engine.ts` merge logic, `github.ts` API client, `index.t
 
 - **Listener** (Listen tab, also linked from Import): play a song on another device and hold the phone near the speaker. Chords show live with a diagram and a running history; Stop builds a timed chord sheet laid out in bars (tempo and key estimated), which goes through the same review screen before saving. You can also analyze an audio file instead of the mic. The audio can be kept with the song (needed later for lyrics from audio). All analysis runs on the device: harmonic chord templates over a peak-picked chroma, Viterbi smoothing, bass-note slash chords, onset autocorrelation for tempo (`src/lib/listen/`).
 
+- **Lyrics from audio**: with an OpenAI key added in Settings (kept only in this browser; never synced, backed up or committed), the listener sends the audio to Whisper speech-to-text and places each chord over the word being sung when it changes. Songs added by listening also get an "Add lyrics from audio" button on their edit page.
+- **Acoustic mode** (Acoustic chip on any song): chords simplified to open-friendly shapes (extensions dropped, awkward slash chords removed), a capo suggestion that minimises barre chords (with alternatives), and a strumming pattern matched to tempo and time signature (changeable).
+- **Demo playback**: plays the acoustic version on a plucked-string guitar (Karplus–Strong synthesis, no sample downloads) with the chosen strum pattern, a tempo slider, and play/loop of a single section.
+
 ## Develop
 
 ```sh

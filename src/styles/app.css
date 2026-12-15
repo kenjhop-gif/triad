@@ -234,3 +234,12 @@ label.field > span { display: block; font-size: 13px; color: var(--muted); margi
 .meter > div { height: 100%; background: var(--accent); transition: width .1s linear; }
 .rec-dot { width: 12px; height: 12px; border-radius: 50%; background: #ff4d4d; animation: rec-pulse 1.2s ease-in-out infinite; }
 @keyframes rec-pulse { 50% { opacity: .35; } }
+
+/* Acoustic mode */
+.acoustic .strum { display: flex; gap: 4px; margin: 10px 0 6px; flex-wrap: wrap; }
+.acoustic .strum .slot { display: flex; flex-direction: column; align-items: center; width: 34px; padding: 4px 0; border: 1px solid var(--border); border-radius: 8px; }
+.acoustic .strum .slot.rest { opacity: .45; }
+.acoustic .strum .sym { font-size: 20px; font-weight: 800; color: var(--chord); line-height: 1.1; }
+.acoustic .strum .count { font-size: 11px; color: var(--muted); }
+.acoustic .player { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.acoustic .player .now { font-size: 26px; font-weight: 800; color: var(--chord); min-width: 3ch; }
