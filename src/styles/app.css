@@ -243,3 +243,10 @@ label.field > span { display: block; font-size: 13px; color: var(--muted); margi
 .acoustic .strum .count { font-size: 11px; color: var(--muted); }
 .acoustic .player { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
 .acoustic .player .now { font-size: 26px; font-weight: 800; color: var(--chord); min-width: 3ch; }
+.acoustic .strum.dense { gap: 2px; }
+.acoustic .strum.dense .slot { width: 19px; border-radius: 6px; }
+.acoustic .strum.dense .sym { font-size: 15px; }
+.acoustic .strum .slot.bar { margin-left: 8px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.seg button { background: transparent; border: 0; color: var(--muted); padding: 8px 14px; cursor: pointer; font: inherit; }
+.seg button.on { background: var(--accent); color: var(--bg); font-weight: 700; }

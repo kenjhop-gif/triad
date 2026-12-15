@@ -178,26 +178,37 @@ export class GuitarPlayer {
     src.onended = () => this.playing.delete(src);
   }
 
-  /** One pattern slot: a strum (down/up/muted), a bass note or an arpeggio note. */
-  private slot(sym: string, notes: number[], at: number, until: number, slotIdx: number, accent: boolean) {
+  /** Notes a picking token asks for: B bass, A alternate bass, 1–4 treble strings from the top. */
+  static pickNotes(token: string, sounding: number[]): number[] {
+    const out: number[] = [];
+    for (const ch of token) {
+      let n: number | undefined;
+      if (ch === 'B') n = sounding[0];
+      else if (ch === 'A') n = sounding[Math.min(1, sounding.length - 1)];
+      else if (ch >= '1' && ch <= '4') n = sounding[Math.max(0, sounding.length - Number(ch))];
+      if (n !== undefined && !out.includes(n)) out.push(n);
+    }
+    return out;
+  }
+
+  /** One pattern slot: a strum (down/up/muted chop) or picked strings. */
+  private slot(sym: string, notes: number[], at: number, until: number, accent: boolean) {
     const sounding = notes.filter((n) => n >= 0);
     if (!sounding.length || sym === '-') return;
-    if (sym === 'b') {
-      this.play(sounding[0], at, 0.55, 0.5, until + 0.25);
+    if (sym === 'D' || sym === 'U' || sym === 'x') {
+      const down = sym !== 'U';
+      const order = down ? sounding : [...sounding].reverse().slice(0, 4); // up-strums catch the treble strings
+      const spread = down ? 0.012 : 0.009;
+      const gain = (sym === 'x' ? 0.25 : down ? 0.32 : 0.22) * (accent ? 1.25 : 1);
+      const end = sym === 'x' ? at + 0.06 : until;
+      order.forEach((n, i) => this.play(n, at + i * spread, gain, down ? 0.75 : 0.55, end));
       return;
     }
-    if (sym === 'a') {
-      // Cycle through the upper strings
-      const upper = sounding.slice(-3);
-      this.play(upper[slotIdx % upper.length], at, 0.4, 0.4, until + 0.4);
-      return;
+    // Picked notes ring on (as fingerpicked strings do); bass a little stronger
+    for (const n of GuitarPlayer.pickNotes(sym, sounding)) {
+      const bass = n === sounding[0] || n === sounding[1];
+      this.play(n, at, (bass ? 0.5 : 0.4) * (accent ? 1.1 : 1), bass ? 0.5 : 0.45, until + 1.2);
     }
-    const down = sym === 'D' || sym === 'x';
-    const order = down ? sounding : [...sounding].reverse().slice(0, 4); // up-strums catch the treble strings
-    const spread = down ? 0.012 : 0.009;
-    const gain = (sym === 'x' ? 0.25 : down ? 0.32 : 0.22) * (accent ? 1.25 : 1);
-    const end = sym === 'x' ? at + 0.08 : until;
-    order.forEach((n, i) => this.play(n, at + i * spread, gain, down ? 0.75 : 0.55, end));
   }
 
   /**
@@ -209,11 +220,13 @@ export class GuitarPlayer {
     if (!steps.length) return;
     const ctx = this.ensure();
     if (ctx.state === 'suspended') ctx.resume();
-    const slotsPerBar = pattern.slots.length;
-    // Flatten into slots
+    const slotsPerBar = pattern.beats * pattern.sub;
+    const cycle = pattern.slots.length; // a pattern may span more than one bar
+    // Flatten into slots; the pattern keeps running across chord changes
     const seq: { step: number; slot: number; first: boolean }[] = [];
+    let n = 0;
     steps.forEach((s, si) => {
-      for (let b = 0; b < s.bars; b++) for (let k = 0; k < slotsPerBar; k++) seq.push({ step: si, slot: k, first: b === 0 && k === 0 });
+      for (let b = 0; b < s.bars; b++) for (let k = 0; k < slotsPerBar; k++) seq.push({ step: si, slot: n++ % cycle, first: b === 0 && k === 0 });
     });
     const notes = steps.map((s) => this.notesFor(s.shape, capo));
     let i = 0;
@@ -239,8 +252,10 @@ export class GuitarPlayer {
         const sym = pattern.slots[s.slot];
         // Let the chord ring until the next sounding slot
         let gapSlots = 1;
-        while (gapSlots < slotsPerBar && pattern.slots[(s.slot + gapSlots) % slotsPerBar] === '-') gapSlots++;
-        this.slot(sym, notes[s.step], t, t + gapSlots * slotDur, s.slot, s.slot % (pattern.sub * 2) === 0);
+        while (gapSlots < cycle && pattern.slots[(s.slot + gapSlots) % cycle] === '-') gapSlots++;
+        // Accent the strong beats (1 and 3 in 4/4, 1 in 3/4 and 6/8)
+        const strong = pattern.beats === 4 ? pattern.sub * 2 : slotsPerBar;
+        this.slot(sym, notes[s.step], t, t + gapSlots * slotDur, s.slot % strong === 0);
         if (s.first) {
           const when = t;
           const idx = steps[s.step].index;
@@ -258,7 +273,7 @@ export class GuitarPlayer {
   strum(shape: string, capo: number) {
     const ctx = this.ensure();
     if (ctx.state === 'suspended') ctx.resume();
-    this.slot('D', this.notesFor(shape, capo), ctx.currentTime + 0.02, ctx.currentTime + 2.5, 0, true);
+    this.slot('D', this.notesFor(shape, capo), ctx.currentTime + 0.02, ctx.currentTime + 2.5, true);
   }
 
   stop() {
