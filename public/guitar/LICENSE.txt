@@ -1,0 +1,9 @@
+Steel-string acoustic guitar samples (files named by MIDI note number, E2=40 ... D6=86).
+
+Source: FatBoy soundfont (https://fatboy.site), as rendered to MP3 by
+midi-js-soundfonts (https://github.com/gleitz/midi-js-soundfonts), FatBoy/acoustic_guitar_steel-mp3.
+
+License: Creative Commons Attribution-ShareAlike 3.0
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Unmodified except for renaming.

@@ -288,6 +288,17 @@ export function SettingsPage() {
           Install: on iPhone, Share → Add to Home Screen. On Android, menu → Install app. Songs you've saved work offline.
         </div>
         <div className="muted" style={{ marginTop: 6 }}>Version {__APP_VERSION__}</div>
+        <div className="muted" style={{ marginTop: 6 }}>
+          Demo guitar: steel-string acoustic from the FatBoy soundfont, via{' '}
+          <a href="https://github.com/gleitz/midi-js-soundfonts" target="_blank" rel="noreferrer">
+            midi-js-soundfonts
+          </a>
+          , licensed{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">
+            CC BY-SA 3.0
+          </a>
+          .
+        </div>
       </div>
     </div>
   );

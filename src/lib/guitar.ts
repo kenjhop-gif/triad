@@ -54,10 +54,42 @@ export function pluckString(ctx: BaseAudioContext, freq: number, dur: number, br
   return buf;
 }
 
+/** Recorded steel-string guitar notes (FatBoy soundfont, CC BY-SA 3.0), one every two semitones from E2 to D6. */
+export const SAMPLE_NOTES = Array.from({ length: 24 }, (_, i) => 40 + i * 2);
+const SAMPLE_GAIN = 3.2; // the samples peak around 0.09
+
+let samplesPromise: Promise<Map<number, AudioBuffer> | null> | null = null;
+
+/** Load and decode the guitar samples once per app session (the service worker caches the files for offline). */
+function loadSamples(ctx: BaseAudioContext): Promise<Map<number, AudioBuffer> | null> {
+  if (!samplesPromise) {
+    const base = import.meta.env.BASE_URL ?? './';
+    samplesPromise = Promise.all(
+      SAMPLE_NOTES.map(async (m) => {
+        const res = await fetch(`${base}guitar/${m}.mp3`);
+        if (!res.ok) throw new Error(`guitar sample ${m}: ${res.status}`);
+        return [m, await ctx.decodeAudioData(await res.arrayBuffer())] as const;
+      }),
+    )
+      .then((pairs) => new Map(pairs))
+      .catch(() => {
+        samplesPromise = null; // try again next time (e.g. once back online)
+        return null;
+      });
+  }
+  return samplesPromise;
+}
+
+export type GuitarSound = 'sampled' | 'synth';
+
 export class GuitarPlayer {
+  private samples: Map<number, AudioBuffer> | null = null;
+  /** Which sound is in use: the recorded guitar, or the generated fallback. */
+  sound: GuitarSound = 'synth';
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private body: BiquadFilterNode | null = null;
+  private highCut: BiquadFilterNode | null = null;
   private cache = new Map<string, AudioBuffer>();
   private timer = 0;
   private playing = new Set<AudioBufferSourceNode>();
@@ -85,9 +117,27 @@ export class GuitarPlayer {
       const hc = this.ctx.createBiquadFilter();
       hc.type = 'lowpass';
       hc.frequency.value = 5200;
-      this.body.connect(hc).connect(this.master).connect(this.ctx.destination);
+      this.highCut = hc;
+      // Keeps full strums from clipping
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -10;
+      comp.ratio.value = 4;
+      this.body.connect(hc).connect(this.master).connect(comp).connect(this.ctx.destination);
     }
     return this.ctx;
+  }
+
+  /** Load the recorded guitar; falls back to the generated sound if it can't be loaded. */
+  async prepare(): Promise<GuitarSound> {
+    const ctx = this.ensure();
+    if (!this.samples) this.samples = await loadSamples(ctx);
+    this.sound = this.samples ? 'sampled' : 'synth';
+    // The recordings already sound like a guitar body; only the generated sound needs colouring
+    if (this.body && this.highCut) {
+      this.body.gain.value = this.samples ? 0 : 5;
+      this.highCut.frequency.value = this.samples ? 16000 : 5200;
+    }
+    return this.sound;
   }
 
   private note(midi: number, bright: number): AudioBuffer {
@@ -110,7 +160,13 @@ export class GuitarPlayer {
   private play(midi: number, at: number, gain: number, bright: number, cutAt: number) {
     const ctx = this.ctx!;
     const src = ctx.createBufferSource();
-    src.buffer = this.note(midi, bright);
+    if (this.samples) {
+      // Nearest recorded note, re-pitched by at most a semitone
+      const near = Math.max(SAMPLE_NOTES[0], Math.min(SAMPLE_NOTES[SAMPLE_NOTES.length - 1], 40 + Math.round((midi - 40) / 2) * 2));
+      src.buffer = this.samples.get(near)!;
+      src.playbackRate.value = Math.pow(2, (midi - near) / 12);
+      gain *= SAMPLE_GAIN * (0.75 + 0.25 * bright);
+    } else src.buffer = this.note(midi, bright);
     const g = ctx.createGain();
     g.gain.setValueAtTime(gain, at);
     // Damp the string when the next strum comes (as a real string would be re-struck)
