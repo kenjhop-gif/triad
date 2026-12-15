@@ -242,7 +242,7 @@ export function ImportPage() {
         ))}
       </div>
 
-      <Link to="/listen" className="notice row" style={{ marginBottom: 12, textDecoration: 'none', color: 'inherit' }}>
+      <Link to="/listen" className="notice row" style={{ marginBottom: 12, textDecoration: 'none', color: 'inherit', flexWrap: 'nowrap' }}>
         <Icon name="ear" />
         <span>
           <b>Add by listening.</b> <span className="muted">Play the song and let the mic pick out the chords.</span>

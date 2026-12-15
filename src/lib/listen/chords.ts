@@ -11,9 +11,9 @@ export interface ChordType {
 export const CHORD_TYPES: ChordType[] = [
   { suffix: '', intervals: [0, 4, 7], prior: 1 },
   { suffix: 'm', intervals: [0, 3, 7], prior: 1 },
-  { suffix: '7', intervals: [0, 4, 7, 10], prior: 0.955 },
-  { suffix: 'm7', intervals: [0, 3, 7, 10], prior: 0.955 },
-  { suffix: 'maj7', intervals: [0, 4, 7, 11], prior: 0.945 },
+  { suffix: '7', intervals: [0, 4, 7, 10], prior: 0.93 },
+  { suffix: 'm7', intervals: [0, 3, 7, 10], prior: 0.93 },
+  { suffix: 'maj7', intervals: [0, 4, 7, 11], prior: 0.91 },
   { suffix: 'sus4', intervals: [0, 5, 7], prior: 0.94 },
   { suffix: 'sus2', intervals: [0, 2, 7], prior: 0.935 },
   { suffix: 'dim', intervals: [0, 3, 6], prior: 0.93 },

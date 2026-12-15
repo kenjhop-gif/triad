@@ -173,7 +173,7 @@ export class ChordAnalyzer {
     this.rms.push(rms);
     this.flux.push(flux);
 
-    // Live: smooth over ~0.4 s, then require the new chord to hold for ~0.25 s before showing it
+    // Live: smooth over ~0.4 s, then require the new chord to hold for ~0.4 s before showing it
     const a = 1 - Math.exp(-1 / (0.4 * this.frameRate));
     let cs = 0;
     for (let i = 0; i < 12; i++) cs += chroma[i];
@@ -187,7 +187,7 @@ export class ChordAnalyzer {
     for (let s = 1; s < this.liveScores.length; s++) if (this.liveScores[s] > this.liveScores[best]) best = s;
     if (best === this.liveState) this.candidateCount = 0;
     else if (best === this.candidate) {
-      if (++this.candidateCount >= Math.round(0.25 * this.frameRate)) {
+      if (++this.candidateCount >= Math.round(0.4 * this.frameRate)) {
         this.liveState = best;
         this.candidateCount = 0;
       }

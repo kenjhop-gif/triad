@@ -29,6 +29,10 @@ One device can never overwrite or delete another's work:
 
 Code: `src/lib/sync/` (`engine.ts` merge logic, `github.ts` API client, `index.ts` scheduling and status), tests in `engine.test.ts`.
 
+## Step 2 features
+
+- **Listener** (Listen tab, also linked from Import): play a song on another device and hold the phone near the speaker. Chords show live with a diagram and a running history; Stop builds a timed chord sheet laid out in bars (tempo and key estimated), which goes through the same review screen before saving. You can also analyze an audio file instead of the mic. The audio can be kept with the song (needed later for lyrics from audio). All analysis runs on the device: harmonic chord templates over a peak-picked chroma, Viterbi smoothing, bass-note slash chords, onset autocorrelation for tempo (`src/lib/listen/`).
+
 ## Develop
 
 ```sh
