@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { db, requestPersistence, saveSetting, uid } from '../db';
+import { db, deleteTheme, requestPersistence, saveSetting, uid, updateTheme } from '../db';
+import { RecentlyDeleted, SyncSettings } from '../components/SyncSettings';
 import { toast, useSettings, useThemes } from '../hooks';
 import { BUILTIN_THEMES, FONTS, fontCss } from '../lib/themes';
 import { TUNINGS, normalizeTuning } from '../lib/music';
@@ -36,11 +37,11 @@ export function SettingsPage() {
   /** Edit the current theme; built-in themes are copied to a custom theme first. */
   const editTheme = async (changes: Partial<Theme>) => {
     if (current.builtIn) {
-      const copy: Theme = { ...current, ...changes, id: uid(), name: `My ${current.name.replace(/\s*\(.*\)$/, '')}`, builtIn: false, colors: { ...current.colors, ...(changes.colors ?? {}) } };
+      const copy: Theme = { ...current, ...changes, id: uid(), updatedAt: Date.now(), name: `My ${current.name.replace(/\s*\(.*\)$/, '')}`, builtIn: false, colors: { ...current.colors, ...(changes.colors ?? {}) } };
       await db.themes.put(copy);
       await saveSetting('themeId', copy.id);
     } else {
-      await db.themes.update(current.id, changes);
+      await updateTheme(current.id, changes);
     }
   };
 
@@ -76,7 +77,7 @@ export function SettingsPage() {
             <button
               className="btn danger"
               onClick={async () => {
-                await db.themes.delete(current.id);
+                await deleteTheme(current.id);
                 await saveSetting('themeId', 'midnight');
               }}
             >
@@ -150,10 +151,13 @@ export function SettingsPage() {
         </label>
       </div>
 
+      <h2>Sync</h2>
+      <SyncSettings />
+
       <h2>Backup &amp; export</h2>
       <div className="card stack">
         <p className="muted small" style={{ margin: 0 }}>
-          Your songs live only on this device. Export a backup now and then, and keep it in your cloud drive. The .zip has a library.json (everything, for restoring) and a ChordPro file per song.
+          Without sync, your songs live only on this device. Export a backup now and then, and keep it in your cloud drive. The .zip has a library.json (everything, for restoring) and a ChordPro file per song.
         </p>
         <label className="row small">
           <input type="checkbox" checked={withOriginals} onChange={(e) => setWithOriginals(e.target.checked)} /> Include original PDFs and screenshots
@@ -212,6 +216,8 @@ export function SettingsPage() {
           </div>
         )}
       </div>
+
+      <RecentlyDeleted />
 
       <h2>Import</h2>
       <div className="card stack">

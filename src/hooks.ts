@@ -13,7 +13,7 @@ export function useSettings(): Settings {
 
 export function useThemes(): Theme[] {
   const custom = useLiveQuery(() => db.themes.toArray(), []) ?? [];
-  return [...BUILTIN_THEMES, ...custom.filter((t) => !t.builtIn)];
+  return [...BUILTIN_THEMES, ...custom.filter((t) => !t.builtIn && !t.deletedAt)];
 }
 
 export function useOnline() {

@@ -18,7 +18,7 @@ function matches(song: Song, q: string) {
 }
 
 export function Library() {
-  const songs = useLiveQuery(() => db.songs.toArray(), []);
+  const songs = useLiveQuery(() => db.songs.filter((s) => !s.deletedAt).toArray(), []);
   const settings = useSettings();
   const online = useOnline();
   const [q, setQ] = useState('');
