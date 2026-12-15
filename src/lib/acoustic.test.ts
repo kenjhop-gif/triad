@@ -44,3 +44,33 @@ describe('acoustic mode', () => {
     expect(suggestPattern(90, '3/4').id).toBe('waltz');
   });
 });
+
+describe('pattern library', async () => {
+  const { PATTERNS, PATTERN_GROUPS, isPicking } = await import('./acoustic');
+  const { GuitarPlayer } = await import('./guitar');
+  it('has well-formed patterns in every group', () => {
+    const ids = new Set<string>();
+    for (const p of PATTERNS) {
+      expect(ids.has(p.id), p.id).toBe(false);
+      ids.add(p.id);
+      expect(p.slots.length % (p.beats * p.sub), p.id).toBe(0);
+      for (const t of p.slots) expect(/^(-|D|U|x|[BA1-4]+)$/.test(t), `${p.id}: ${t}`).toBe(true);
+      // Strums strum, picks pick
+      if (isPicking(p)) expect(p.slots.some((t) => /[D U x]/.test(t)), p.id).toBe(false);
+    }
+    for (const g of PATTERN_GROUPS) expect(PATTERNS.filter((p) => p.group === g.id).length).toBeGreaterThanOrEqual(5);
+    expect(PATTERNS.filter((p) => !isPicking(p)).length).toBeGreaterThanOrEqual(21);
+    expect(PATTERNS.filter(isPicking).length).toBeGreaterThanOrEqual(13);
+  });
+
+  it('picks the right strings', () => {
+    const G = [43, 47, 50, 55, 59, 67];
+    expect(GuitarPlayer.pickNotes('B', G)).toEqual([43]);
+    expect(GuitarPlayer.pickNotes('A', G)).toEqual([47]);
+    expect(GuitarPlayer.pickNotes('1', G)).toEqual([67]);
+    expect(GuitarPlayer.pickNotes('3', G)).toEqual([55]);
+    expect(GuitarPlayer.pickNotes('B1', G)).toEqual([43, 67]);
+    // Four-string D shape: 4 is the lowest of them
+    expect(GuitarPlayer.pickNotes('4', [50, 57, 62, 66])).toEqual([50]);
+  });
+});

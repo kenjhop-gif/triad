@@ -107,35 +107,113 @@ export function capoOptions(sounding: Record<string, number>, key = ''): CapoOpt
   return opts.sort((a, b) => a.score - b.score || a.capo - b.capo);
 }
 
-// ---- Strumming ----
+// ---- Strumming and picking ----
+
+export type PatternGroup = 'strum44' | 'strum3' | 'pick44' | 'pick3';
+
+export const PATTERN_GROUPS: { id: PatternGroup; label: string }[] = [
+  { id: 'strum44', label: 'Strum · 4/4' },
+  { id: 'strum3', label: 'Strum · 3/4 and 6/8' },
+  { id: 'pick44', label: 'Fingerpick · 4/4' },
+  { id: 'pick3', label: 'Fingerpick · 3/4 and 6/8' },
+];
 
 export interface StrumPattern {
   id: string;
   name: string;
+  group: PatternGroup;
   /** Beats per bar. */
   beats: number;
-  /** Subdivisions per beat (2 = eighths, 3 = triplet/compound feel). */
+  /** Slots per beat (2 = eighths, 3 = triplets/compound or shuffle, 4 = sixteenths). */
   sub: number;
-  /** One symbol per slot: D down, U up, - miss, x muted hit, b bass note (pick the root), a arpeggio note. */
-  slots: string;
+  /**
+   * One token per slot. Strums: D down, U up, x muted chop, - rest.
+   * Picking: B bass (lowest string of the chord), A alternate bass (next string up),
+   * 1–4 treble strings counted from the highest; tokens combine into pinches, e.g. "B1".
+   */
+  slots: string[];
   feel: string;
 }
 
+const P = (id: string, name: string, group: PatternGroup, beats: number, sub: number, slots: string, feel: string): StrumPattern => ({
+  id,
+  name,
+  group,
+  beats,
+  sub,
+  slots: slots.includes(' ') ? slots.trim().split(/\s+/) : [...slots],
+  feel,
+});
+
 export const PATTERNS: StrumPattern[] = [
-  { id: 'folk', name: 'Folk / pop', beats: 4, sub: 2, slots: 'D-DU-UDU', feel: 'The all-purpose pattern for mid-tempo songs' },
-  { id: 'ballad', name: 'Slow ballad', beats: 4, sub: 2, slots: 'D-D-DUDU', feel: 'Gentle, lets the chords ring' },
-  { id: 'arpeggio', name: 'Fingerpick (ballad)', beats: 4, sub: 2, slots: 'babaabab', feel: 'Bass note then the treble strings; for very slow songs' },
-  { id: 'driving', name: 'Driving eighths', beats: 4, sub: 2, slots: 'DUDUDUDU', feel: 'Steady eighths for fast, energetic songs' },
-  { id: 'rock', name: 'Rock / country', beats: 4, sub: 2, slots: 'b-DUb-DU', feel: 'Bass note on 1 and 3, strum on 2 and 4' },
-  { id: 'reggae', name: 'Off-beat skank', beats: 4, sub: 2, slots: '-x-x-x-x', feel: 'Short chops on the off-beats' },
-  { id: 'waltz', name: 'Waltz (3/4)', beats: 3, sub: 2, slots: 'D-DUDU', feel: 'For songs in three' },
-  { id: 'six8', name: '6/8 ballad', beats: 2, sub: 3, slots: 'D-UD-U', feel: 'Rolling compound feel' },
+  // Strum, 4/4
+  P('quarters', 'Down on every beat', 'strum44', 4, 2, 'D-D-D-D-', 'The simplest strum; good for learning a new song'),
+  P('folk', 'Folk / pop', 'strum44', 4, 2, 'D-DU-UDU', 'The all-purpose pattern for mid-tempo songs'),
+  P('ballad', 'Slow ballad', 'strum44', 4, 2, 'D-D-DUDU', 'Gentle, lets the chords ring'),
+  P('halftime', 'Half-time ballad', 'strum44', 4, 2, 'D---D-U-', 'Very open and slow; big, ringing chords'),
+  P('syncopated', 'Syncopated pop', 'strum44', 4, 2, 'D-DU-U-U', 'Skips beat 3 for a pushing, modern pop feel'),
+  P('island', 'Island strum', 'strum44', 4, 2, 'D-DUxUDU', 'Bouncy calypso feel with a chop on beat 3'),
+  P('chuck', 'Pop with chuck', 'strum44', 4, 2, 'D-xUD-xU', 'Muted chop on 2 and 4 works like a snare drum'),
+  P('driving', 'Driving eighths', 'strum44', 4, 2, 'DUDUDUDU', 'Steady eighths for fast, energetic songs'),
+  P('rock', 'Rock / country (bass-strum)', 'strum44', 4, 2, 'B-DUA-DU', 'Bass note on 1 and 3, alternating, with strums between'),
+  P('boomchicka', 'Boom-chicka', 'strum44', 4, 2, 'B-D-A-D-', 'Classic country/folk: bass, strum, other bass, strum'),
+  P('reggae', 'Off-beat skank', 'strum44', 4, 2, '-x-x-x-x', 'Short chops on the off-beats'),
+  P('shuffle', 'Shuffle / swing', 'strum44', 4, 3, 'D-UD-UD-UD-U', 'Swung eighths for blues, swing and shuffles'),
+  P('gallop', 'Gallop', 'strum44', 4, 4, 'D-DUD-DUD-DUD-DU', 'Galloping sixteenths for driving folk-rock'),
+  P('funk', 'Funk sixteenths', 'strum44', 4, 4, 'D-xUD-DU-UxUD-DU', 'Busy, choppy sixteenths with muted hits'),
+  P('sixteenths', 'Folk sixteenths', 'strum44', 4, 4, 'D-D-D-DUD-DUD-DU', 'Builds energy through the bar; good for choruses'),
+  // Strum, 3/4 and 6/8
+  P('waltz', 'Waltz', 'strum3', 3, 2, 'D-DUDU', 'For songs in three'),
+  P('waltzbass', 'Waltz bass-strum', 'strum3', 3, 2, 'B-D-D-', 'Oom-pah-pah: bass then two strums'),
+  P('waltzalt', 'Waltz alternating bass', 'strum3', 3, 2, 'B-DUDUA-DUDU', 'Two-bar waltz with the bass alternating'),
+  P('six8', '6/8 ballad', 'strum3', 2, 3, 'D-UD-U', 'Rolling compound feel'),
+  P('six8full', '6/8 full', 'strum3', 2, 3, 'DUDDUD', 'Strums every eighth in 6/8; fuller and stronger'),
+  P('six8bass', '6/8 bass-strum', 'strum3', 2, 3, 'B-UA-U', 'Bass on each big beat, light up-strums between'),
+  // Fingerpick, 4/4
+  P('arpeggio', 'Simple arpeggio', 'pick44', 4, 2, 'B 3 2 1 2 3 2 3', 'Bass then up and down the treble strings; for slow songs'),
+  P('rolling', 'Rolling up', 'pick44', 4, 2, 'B 3 2 1 B 3 2 1', 'Bass then the top three strings, twice per bar'),
+  P('updown', 'Up and down', 'pick44', 4, 2, 'B 4 3 2 1 2 3 4', 'Climbs and falls across all the strings'),
+  P('broken', 'Broken chord', 'pick44', 4, 2, 'B 3 2 3 A 3 2 3', 'Alternating bass with a steady inner pattern'),
+  P('pinch', 'Pinch pattern', 'pick44', 4, 2, 'B1 3 2 3 B1 3 2 3', 'Bass and top string together, then fill'),
+  P('travis', 'Travis picking', 'pick44', 4, 2, 'B1 - A 2 B 1 A 2', 'Thumb alternates bass on every beat, fingers on the off-beats'),
+  P('travis2', 'Travis with melody', 'pick44', 4, 2, 'B1 2 A 1 B 2 A 3', 'Travis picking with a moving top line'),
+  P('descending', 'Descending', 'pick44', 4, 2, 'B 1 2 3 A 1 2 3', 'Treble strings fall from the top each half bar'),
+  P('ballad16', 'Ballad sixteenths', 'pick44', 4, 4, 'B 3 2 3 1 3 2 3 A 3 2 3 1 3 2 3', 'Flowing sixteenths for slow, tender songs'),
+  P('bossa', 'Bossa-style', 'pick44', 4, 2, 'B 21 - 21 A - 21 -', 'Bass on the beat with syncopated chord pinches'),
+  // Fingerpick, 3/4 and 6/8
+  P('waltzpick', 'Waltz arpeggio', 'pick3', 3, 2, 'B 3 2 1 2 3', 'Picked waltz: bass then up and back'),
+  P('waltzpinch', 'Waltz pinch', 'pick3', 3, 2, 'B1 - 32 - 32 -', 'Bass and melody, then two soft chord plucks'),
+  P('six8pick', '6/8 arpeggio', 'pick3', 2, 3, 'B 3 2 1 2 3', 'Gently rolling 6/8'),
+  P('six8roll', '6/8 rolling bass', 'pick3', 2, 3, 'B 2 1 A 2 1', 'Bass on both big beats, treble rolls between'),
+  P('six8wide', '6/8 wide arpeggio', 'pick3', 2, 3, 'B 4 3 1 3 4', 'Spreads across all the strings; very open sound'),
 ];
+
+export function isPicking(p: StrumPattern) {
+  return p.group === 'pick44' || p.group === 'pick3';
+}
+
+/** A fingerpicking pattern to match the song (used when switching to picking). */
+export function suggestPick(tempo: number | null, timeSignature = ''): StrumPattern {
+  const by = (id: string) => PATTERNS.find((p) => p.id === id)!;
+  if (/^3\/4/.test(timeSignature)) return by('waltzpick');
+  if (/^(6|12)\/8/.test(timeSignature)) return by('six8pick');
+  const bpm = tempo ?? 100;
+  if (bpm < 70) return by('arpeggio');
+  if (bpm < 100) return by('pinch');
+  return by('travis');
+}
+
+/** A strumming pattern to match the song (used when switching to strumming). */
+export function suggestStrum(tempo: number | null, timeSignature = ''): StrumPattern {
+  const p = suggestPattern(tempo, timeSignature);
+  if (!isPicking(p)) return p;
+  return PATTERNS.find((x) => x.id === (/^3\/4/.test(timeSignature) ? 'waltz' : 'ballad'))!;
+}
 
 /** Pick a strumming pattern from tempo and time signature. */
 export function suggestPattern(tempo: number | null, timeSignature = ''): StrumPattern {
   const by = (id: string) => PATTERNS.find((p) => p.id === id)!;
-  if (/^3\/4/.test(timeSignature)) return by('waltz');
+  if (/^3\/4/.test(timeSignature)) return by((tempo ?? 100) < 80 ? 'waltzpick' : 'waltz');
   if (/^(6|12)\/8/.test(timeSignature)) return by('six8');
   const bpm = tempo ?? 100;
   if (bpm < 66) return by('arpeggio');

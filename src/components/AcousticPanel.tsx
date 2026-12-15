@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { parseChordPro } from '../lib/chordpro';
 import { isChord, transposeChord } from '../lib/music';
-import { PATTERNS, capoOptions, shapeFor, simplifyChord, soundingChordCounts, suggestPattern, type AcousticPrefs, type StrumPattern } from '../lib/acoustic';
+import { PATTERNS, PATTERN_GROUPS, isPicking, suggestPick, suggestStrum, capoOptions, shapeFor, simplifyChord, soundingChordCounts, suggestPattern, type AcousticPrefs, type StrumPattern } from '../lib/acoustic';
 import { GuitarPlayer, type PlayStep } from '../lib/guitar';
 import { mapChords } from '../lib/chordpro';
 import { updateSong } from '../db';
@@ -48,20 +48,54 @@ export function useAcousticPlan(song: Song | undefined | null, soundShift: numbe
   }, [song, soundShift]);
 }
 
-const SYMBOL: Record<string, string> = { D: '↓', U: '↑', '-': '·', x: '✕', b: 'B', a: '♪' };
+const SYMBOL: Record<string, string> = { D: '↓', U: '↑', '-': '·', x: '✕', B: 'B', A: 'B²' };
+
+function countLabels(p: StrumPattern): string[] {
+  return p.slots.map((_, i) => {
+    const inBar = i % (p.beats * p.sub);
+    if (p.beats === 2 && p.sub === 3) return String(inBar + 1); // 6/8: count 1–6
+    const beat = Math.floor(inBar / p.sub) + 1;
+    const k = inBar % p.sub;
+    if (k === 0) return String(beat);
+    if (p.sub === 4) return ['', 'e', '&', 'a'][k];
+    if (p.sub === 3) return k === 1 ? '&' : 'a';
+    return '&';
+  });
+}
+
+/** Show a slot token: arrows for strums, B/B² for bass, string numbers for picked notes, "+" for pinches. */
+function tokenLabel(t: string): string {
+  if (SYMBOL[t]) return SYMBOL[t];
+  return [...t].map((c) => SYMBOL[c] ?? c).join('+');
+}
 
 function PatternView({ p }: { p: StrumPattern }) {
-  const counts = Array.from({ length: p.slots.length }, (_, i) => (i % p.sub === 0 ? String(i / p.sub + 1) : p.sub === 2 ? '&' : i % p.sub === 1 ? '&' : 'a'));
+  const counts = countLabels(p);
+  const barLen = p.beats * p.sub;
   return (
-    <div className="strum" aria-label={`Strum pattern ${p.slots}`}>
-      {[...p.slots].map((s, i) => (
-        <div key={i} className={'slot' + (s === '-' ? ' rest' : '')}>
-          <span className="sym">{SYMBOL[s] ?? s}</span>
+    <div className={'strum' + (p.slots.length > 8 ? ' dense' : '')} aria-label={`${p.name} pattern ${p.slots.join(' ')}`}>
+      {p.slots.map((s, i) => (
+        <div key={i} className={'slot' + (s === '-' ? ' rest' : '') + (i > 0 && i % barLen === 0 ? ' bar' : '')}>
+          <span className="sym">{tokenLabel(s)}</span>
           <span className="count">{counts[i]}</span>
         </div>
       ))}
     </div>
   );
+}
+
+function Legend({ p }: { p: StrumPattern }) {
+  const has = (c: string) => p.slots.some((t) => t.includes(c));
+  const parts: string[] = [];
+  if (has('D')) parts.push('↓ down');
+  if (has('U')) parts.push('↑ up');
+  if (has('x')) parts.push('✕ muted chop');
+  if (has('B')) parts.push('B bass note (lowest string of the chord)');
+  if (has('A')) parts.push('B² the next string up');
+  if (p.slots.some((t) => /[1-4]/.test(t))) parts.push('1–4 strings counted from the highest');
+  if (p.slots.some((t) => t.length > 1)) parts.push('+ together');
+  if (has('-')) parts.push('· let it ring');
+  return <>{parts.join(', ')}.</>;
 }
 
 interface Section {
@@ -108,6 +142,7 @@ export function AcousticPanel({ song, plan, tuning }: { song: Song; plan: Acoust
   const [sound, setSound] = useState<'sampled' | 'synth' | null>(null);
   const player = useRef<GuitarPlayer | null>(null);
 
+  const mode = isPicking(plan.pattern) ? 'pick' : 'strum';
   const { all, sections } = useMemo(() => buildSections(song.chordpro, plan.shape), [song.chordpro, plan]);
   const steps = part < 0 ? all : (sections[part]?.steps ?? all);
 
@@ -170,12 +205,28 @@ export function AcousticPanel({ song, plan, tuning }: { song: Song; plan: Acoust
       </div>
 
       <div className="row" style={{ marginTop: 10 }}>
-        <span className="small muted">Strum</span>
-        <select value={plan.pattern.id} onChange={(e) => setPrefs({ pattern: e.target.value })} style={{ maxWidth: 220 }} aria-label="Strum pattern">
-          {PATTERNS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
+        <div className="seg" role="tablist" aria-label="Strum or fingerpick">
+          {(['strum', 'pick'] as const).map((m) => (
+            <button
+              key={m}
+              role="tab"
+              aria-selected={mode === m}
+              className={mode === m ? 'on' : ''}
+              onClick={() => mode !== m && setPrefs({ pattern: (m === 'pick' ? suggestPick : suggestStrum)(song.tempo, song.timeSignature).id })}
+            >
+              {m === 'strum' ? 'Strum' : 'Fingerpick'}
+            </button>
+          ))}
+        </div>
+        <select value={plan.pattern.id} onChange={(e) => setPrefs({ pattern: e.target.value })} style={{ maxWidth: 220 }} aria-label={mode === 'pick' ? 'Picking pattern' : 'Strum pattern'}>
+          {PATTERN_GROUPS.filter((g) => g.id.startsWith(mode)).map((g) => (
+            <optgroup key={g.id} label={g.label.replace(/^\S+ · /, '')}>
+              {PATTERNS.filter((p) => p.group === g.id).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
         {prefs.pattern && (
@@ -186,9 +237,7 @@ export function AcousticPanel({ song, plan, tuning }: { song: Song; plan: Acoust
       </div>
       <PatternView p={plan.pattern} />
       <div className="muted small">
-        {plan.pattern.feel}. ↓ down, ↑ up, · skip{plan.pattern.slots.includes('b') ? ', B bass note' : ''}
-        {plan.pattern.slots.includes('x') ? ', ✕ muted chop' : ''}
-        {plan.pattern.slots.includes('a') ? ', ♪ pick a treble string' : ''}.
+        {plan.pattern.feel}. <Legend p={plan.pattern} />
       </div>
 
       <div className="player">
