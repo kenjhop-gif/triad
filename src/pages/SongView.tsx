@@ -6,6 +6,7 @@ import { ChordSheet } from '../components/ChordSheet';
 import { ChordPopup } from '../components/ChordPopup';
 import { ChordDiagram } from '../components/ChordDiagram';
 import { Icon } from '../components/Icon';
+import { AcousticPanel, useAcousticPlan } from '../components/AcousticPanel';
 import { chordsInSong, songToChordPro } from '../lib/chordpro';
 import { isChord, keyPrefersFlats, STANDARD_TUNING, transposeChord, transposeKey, tuningName, wrapSemis } from '../lib/music';
 import { voicingsFor } from '../lib/voicings';
@@ -76,9 +77,10 @@ export function SongView() {
   );
 
   const ds = useMemo(() => displayState(song ?? { capo: 0, key: '' }, prefs), [song, prefs]);
+  const plan = useAcousticPlan(prefs.acoustic ? song : null, ds.chordShift + ds.capoShown);
   const display = useCallback(
-    (c: string) => (isChord(c) ? transposeChord(c, ds.chordShift, ds.flats) : c),
-    [ds.chordShift, ds.flats],
+    (c: string) => (plan ? plan.shape(c) : isChord(c) ? transposeChord(c, ds.chordShift, ds.flats) : c),
+    [ds.chordShift, ds.flats, plan],
   );
 
   // Auto-scroll
@@ -207,13 +209,18 @@ export function SongView() {
         </div>
         {song.artist && <div className="by">{song.artist}</div>}
         <div className="song-info">
-          {ds.shapeKey && (
+          {plan ? (
+            <span>
+              Acoustic · Capo <b>{plan.capo || 'none'}</b>
+              {ds.soundingKey && <> · sounds {ds.soundingKey}</>}
+            </span>
+          ) : ds.shapeKey && (
             <span>
               Key <b>{ds.shapeKey}</b>
               {ds.capoShown > 0 && ds.soundingKey !== ds.shapeKey && <> · sounds {ds.soundingKey}</>}
             </span>
           )}
-          {ds.capoShown > 0 ? (
+          {plan ? null : ds.capoShown > 0 ? (
             <span>
               Capo <b>{ds.capoShown}</b>
             </span>
@@ -228,6 +235,13 @@ export function SongView() {
           {song.tempo ? <span>{song.tempo} bpm</span> : null}
         </div>
         <div className="chips" style={{ marginTop: 10 }}>
+          <button
+            className={'chip' + (prefs.acoustic ? ' on' : '')}
+            onClick={() => savePrefs({ ...prefs, acoustic: !prefs.acoustic })}
+            title="Open-chord version with a capo suggestion, strumming pattern and demo playback"
+          >
+            Acoustic
+          </button>
           <button
             className={'chip' + (prefs.keepShapes ? ' on' : '')}
             onClick={() => savePrefs({ ...prefs, keepShapes: !prefs.keepShapes })}
@@ -250,6 +264,12 @@ export function SongView() {
           </button>
         </div>
       </div>
+
+      {plan && (
+        <div className="song-head" style={{ paddingTop: 0 }}>
+          <AcousticPanel song={song} plan={plan} tuning={tuning} />
+        </div>
+      )}
 
       {settings.showDiagramStrip && uniqueChords.length > 0 && (
         <div className="diagram-strip" aria-label="Chords in this song">

@@ -1,11 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Review, type Original } from '../components/Review';
 import { db, deleteSong, saveSong } from '../db';
 import { chordProToPlainText, mapChords } from '../lib/chordpro';
 import { isChord, keyPrefersFlats, transposeChord, transposeKey } from '../lib/music';
 import { toast } from '../hooks';
+import { alignLyrics, getSpeechKey, transcribe } from '../lib/listen/lyrics';
+import { timedListText } from '../lib/listen/sheet';
+import type { StoredFile } from '../types';
 import { displayState } from './SongView';
 
 export function EditSong() {
@@ -14,6 +17,9 @@ export function EditSong() {
   const song = useLiveQuery(() => db.songs.get(id!), [id]);
   const [original, setOriginal] = useState<Original | null>(null);
   const [version, setVersion] = useState(0);
+  const audioRef = useRef<StoredFile | null>(null);
+  const [override, setOverride] = useState<string | null>(null);
+  const [lyricsBusy, setLyricsBusy] = useState(false);
 
   useEffect(() => {
     if (!song) return;
@@ -29,8 +35,11 @@ export function EditSong() {
         else if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
           const { renderPdfPages } = await import('../lib/pdf');
           images.push(...(await renderPdfPages(f.blob)));
+        } else if (/^(audio|video)\//.test(f.type) || /\.(webm|m4a|mp3|wav|ogg|flac|aac)$/i.test(f.name)) {
+          if (!audioRef.current) audioRef.current = f;
         } else text += await f.blob.text();
       }
+      if (!text && song.timedChords?.length) text = timedListText(song.timedChords);
       if (!cancelled) setOriginal({ images, text });
     })();
     return () => {
@@ -58,9 +67,45 @@ export function EditSong() {
     toast('Transpose saved into the song');
   };
 
+  const canLyrics = !!(song.timedChords?.length && audioRef.current);
+  const addLyrics = async () => {
+    const key = getSpeechKey();
+    const audio = audioRef.current;
+    if (!audio || !song.timedChords) return;
+    if (!key) {
+      toast('Add an OpenAI key in Settings first');
+      return;
+    }
+    setLyricsBusy(true);
+    try {
+      const words = await transcribe(audio.blob, audio.name, key);
+      if (!words.length) {
+        toast('No sung words were recognized');
+        return;
+      }
+      const tc = song.timedChords;
+      const duration = Math.max(words[words.length - 1].end, (tc[tc.length - 1]?.t ?? 0) + 4);
+      setOverride(alignLyrics(words, tc, duration));
+      setVersion((v) => v + 1);
+      toast('Lyrics added. Check them, then save.');
+    } catch (e) {
+      toast('Lyrics failed: ' + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setLyricsBusy(false);
+    }
+  };
+
   return (
     <div className="page wide">
       <h1>Edit song</h1>
+      {canLyrics && (
+        <div className="notice row" style={{ marginBottom: 12 }}>
+          <span>This song was added by listening and has its audio.</span>
+          <button className="btn" onClick={addLyrics} disabled={lyricsBusy}>
+            <Icon name="mic" /> {lyricsBusy ? 'Writing down lyrics…' : override ? 'Redo lyrics from audio' : 'Add lyrics from audio'}
+          </button>
+        </div>
+      )}
       {canBake && (
         <div className="notice" style={{ marginBottom: 12 }}>
           This song is being shown transposed ({ds.chordShift > 0 ? '+' : ''}
@@ -72,7 +117,7 @@ export function EditSong() {
       )}
       <Review
         key={song.id + ':' + version}
-        song={song}
+        song={override ? { ...song, chordpro: override } : song}
         original={original}
         rawText={original.text && !original.images.length ? original.text : chordProToPlainText(song.chordpro)}
         saveLabel="Save changes"

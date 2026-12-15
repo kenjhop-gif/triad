@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Review, type Original } from '../components/Review';
 import { Icon } from '../components/Icon';
 import { newSong, saveSong } from '../db';
@@ -241,6 +241,13 @@ export function ImportPage() {
           </button>
         ))}
       </div>
+
+      <Link to="/listen" className="notice row" style={{ marginBottom: 12, textDecoration: 'none', color: 'inherit', flexWrap: 'nowrap' }}>
+        <Icon name="ear" />
+        <span>
+          <b>Add by listening.</b> <span className="muted">Play the song and let the mic pick out the chords.</span>
+        </span>
+      </Link>
 
       {error && (
         <div className="notice warn" style={{ marginBottom: 12 }}>

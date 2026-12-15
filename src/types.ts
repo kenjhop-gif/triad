@@ -19,6 +19,8 @@ export interface SongPrefs {
   fontScale?: number;
   /** Chosen voicing index per chord name. */
   voicings?: Record<string, number>;
+  /** Show the acoustic version (simplified open chords with a suggested capo). */
+  acoustic?: boolean;
 }
 
 export interface Song {

@@ -7,6 +7,54 @@ import { TUNINGS, normalizeTuning } from '../lib/music';
 import { backupFileName, download, exportJson, exportZip, restoreBackup } from '../lib/backup';
 import type { Theme, ThemeColors } from '../types';
 import { APP_NAME, APP_TAGLINE } from '../brand';
+import { getSpeechKey, setSpeechKey } from '../lib/listen/lyrics';
+
+function SpeechKey() {
+  const [key, setKey] = useState(getSpeechKey);
+  const [shown, setShown] = useState(false);
+  const saved = getSpeechKey();
+  return (
+    <div className="card stack">
+      <label className="field">
+        <span>OpenAI API key (for writing down lyrics from a recording)</span>
+        <div className="row" style={{ flexWrap: 'nowrap' }}>
+          <input type={shown ? 'text' : 'password'} value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-…" autoComplete="off" spellCheck={false} />
+          <button className="btn" onClick={() => setShown(!shown)}>
+            {shown ? 'Hide' : 'Show'}
+          </button>
+        </div>
+      </label>
+      <div className="row">
+        <button
+          className="btn primary"
+          disabled={key.trim() === saved}
+          onClick={() => {
+            setSpeechKey(key);
+            setKey(getSpeechKey());
+            toast(key.trim() ? 'Key saved on this device' : 'Key removed');
+          }}
+        >
+          Save key
+        </button>
+        {saved && (
+          <button
+            className="btn"
+            onClick={() => {
+              setSpeechKey('');
+              setKey('');
+              toast('Key removed');
+            }}
+          >
+            Remove
+          </button>
+        )}
+      </div>
+      <p className="muted small" style={{ margin: 0 }}>
+        Used only when you ask for lyrics: the song's audio is sent to OpenAI's Whisper speech-to-text (a fraction of a cent per minute, billed to your OpenAI account). The key stays in this browser only. It isn't synced, backed up, or exported. Lyrics from music are the least accurate part of the listener, so expect to edit them.
+      </p>
+    </div>
+  );
+}
 
 const COLOR_LABELS: [keyof ThemeColors, string][] = [
   ['bg', 'Background'],
@@ -229,6 +277,9 @@ export function SettingsPage() {
           Leave empty to fetch directly. If set, the page link is appended (or replaces <code>{'{url}'}</code>). Only use a proxy you run or trust.
         </p>
       </div>
+
+      <h2>Lyrics from audio</h2>
+      <SpeechKey />
 
       <h2>About</h2>
       <div className="card small">

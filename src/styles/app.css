@@ -222,3 +222,24 @@ label.field > span { display: block; font-size: 13px; color: var(--muted); margi
 @media (min-width: 900px) { .review-actions { bottom: 0; } }
 .song-head .title-row { display: flex; gap: 8px; align-items: flex-start; }
 .song-head .title-row h1 { flex: 1; }
+
+/* Listener */
+.listen .big-mic { width: 100%; min-height: 72px; font-size: 20px; justify-content: center; gap: 10px; }
+.listen .live-chord { display: flex; align-items: center; justify-content: center; gap: 24px; min-height: 200px; flex-wrap: wrap; }
+.listen .live-chord .name { font-size: clamp(64px, 22vw, 120px); font-weight: 800; color: var(--chord); line-height: 1; min-width: 2ch; text-align: center; }
+.listen .history { justify-content: center; flex-wrap: wrap; }
+.listen .center { text-align: center; }
+.listen .mono { font-variant-numeric: tabular-nums; font-size: 18px; }
+.meter { width: 120px; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+.meter > div { height: 100%; background: var(--accent); transition: width .1s linear; }
+.rec-dot { width: 12px; height: 12px; border-radius: 50%; background: #ff4d4d; animation: rec-pulse 1.2s ease-in-out infinite; }
+@keyframes rec-pulse { 50% { opacity: .35; } }
+
+/* Acoustic mode */
+.acoustic .strum { display: flex; gap: 4px; margin: 10px 0 6px; flex-wrap: wrap; }
+.acoustic .strum .slot { display: flex; flex-direction: column; align-items: center; width: 34px; padding: 4px 0; border: 1px solid var(--border); border-radius: 8px; }
+.acoustic .strum .slot.rest { opacity: .45; }
+.acoustic .strum .sym { font-size: 20px; font-weight: 800; color: var(--chord); line-height: 1.1; }
+.acoustic .strum .count { font-size: 11px; color: var(--muted); }
+.acoustic .player { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.acoustic .player .now { font-size: 26px; font-weight: 800; color: var(--chord); min-width: 3ch; }
