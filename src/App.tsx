@@ -8,6 +8,7 @@ import { SongView } from './pages/SongView';
 import { ImportPage } from './pages/Import';
 import { EditSong } from './pages/EditSong';
 import { TunerPage } from './pages/Tuner';
+import { ListenPage } from './pages/Listen';
 import { SettingsPage } from './pages/Settings';
 import { requestPersistence } from './db';
 
@@ -40,6 +41,7 @@ export default function App() {
             <Route path="/song/:id" element={<SongView />} />
             <Route path="/song/:id/edit" element={<EditSong />} />
             <Route path="/import" element={<ImportPage />} />
+            <Route path="/listen" element={<ListenPage />} />
             <Route path="/tuner" element={<TunerPage />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Routes>
@@ -52,6 +54,10 @@ export default function App() {
           <NavLink to="/import">
             <Icon name="import" />
             Import
+          </NavLink>
+          <NavLink to="/listen">
+            <Icon name="ear" />
+            Listen
           </NavLink>
           <NavLink to="/tuner">
             <Icon name="tuner" />
