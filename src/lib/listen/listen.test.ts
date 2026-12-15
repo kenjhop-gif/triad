@@ -135,3 +135,25 @@ describe('chord sheet', () => {
     expect(s.chordpro).toContain('[E]');
   });
 });
+
+describe('lyrics alignment', () => {
+  it('puts chords over the words sung when they change', async () => {
+    const { alignLyrics, splitLines } = await import('./lyrics');
+    const w = (word: string, start: number) => ({ word, start, end: start + 0.4 });
+    const words = [w('Hello', 4), w('my', 4.5), w('old', 5), w('friend', 6.1), w('I', 10), w('came', 10.5), w('back', 11.1)];
+    expect(splitLines(words).length).toBe(2);
+    const chords = [
+      { t: 0, chord: 'G' },
+      { t: 2, chord: 'D' },
+      { t: 6, chord: 'C' },
+      { t: 8, chord: 'G' },
+      { t: 11, chord: 'D' },
+      { t: 13, chord: 'N.C.' },
+    ];
+    const cp = alignLyrics(words, chords, 14);
+    const lines = cp.split('\n');
+    expect(lines[0]).toContain('[G]');
+    expect(cp).toContain('[D]Hello my old [C]friend');
+    expect(cp).toContain('[G]I came [D]back');
+  });
+});

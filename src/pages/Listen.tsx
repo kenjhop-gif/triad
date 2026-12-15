@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { ChordDiagram } from '../components/ChordDiagram';
 import { Review } from '../components/Review';
@@ -9,6 +9,7 @@ import { voicingsFor } from '../lib/voicings';
 import { ChordAnalyzer, type ListenResult } from '../lib/listen/analyzer';
 import { decodeFile, keepAwake, startCapture, type Capture } from '../lib/listen/capture';
 import { buildSheet, formatTime, timedListText } from '../lib/listen/sheet';
+import { alignLyrics, getSpeechKey, transcribe, MAX_UPLOAD, type Word } from '../lib/listen/lyrics';
 import type { Song } from '../types';
 
 type Phase = 'idle' | 'listening' | 'analyzing';
@@ -51,6 +52,9 @@ export function ListenPage() {
   const [keep, setKeep] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
+  const [status, setStatus] = useState('');
+  const hasKey = !!getSpeechKey();
+  const [lyrics, setLyrics] = useState(hasKey);
   const [draft, setDraft] = useState<Draft | null>(null);
   const analyzerRef = useRef<ChordAnalyzer | null>(null);
   const captureRef = useRef<Capture | null>(null);
@@ -84,8 +88,28 @@ export function ListenPage() {
     return () => clearInterval(id);
   }, [phase]);
 
-  const makeDraft = (r: ListenResult, files: Draft['files'], title = '') => {
+  /** Speech-to-text on the audio; on failure the chord-only sheet is still offered. */
+  const getWords = async (audio: Blob | null, name: string): Promise<Word[] | null> => {
+    const key = getSpeechKey();
+    if (!lyrics || !key || !audio) return null;
+    if (audio.size > MAX_UPLOAD) {
+      setErr('The audio is over 25 MB, too big for lyrics. Here are the chords only.');
+      return null;
+    }
+    setStatus('Writing down the lyrics…');
+    try {
+      const words = await transcribe(audio, name, key);
+      if (!words.length) setErr('No sung words were recognized, so this sheet has chords only.');
+      return words.length ? words : null;
+    } catch (e) {
+      setErr('Lyrics failed (' + (e instanceof Error ? e.message : String(e)) + '). Here are the chords only.');
+      return null;
+    }
+  };
+
+  const makeDraft = (r: ListenResult, files: Draft['files'], title = '', words: Word[] | null = null) => {
     const sheet = buildSheet(r);
+    if (words) sheet.chordpro = alignLyrics(words, r.chords, r.duration);
     const heard = r.chords.filter((c) => c.chord !== 'N.C.');
     if (!heard.length) {
       setErr("No chords were heard. Turn the music up, bring the phone closer to the speaker, and try again.");
@@ -109,7 +133,7 @@ export function ListenPage() {
     setLive(EMPTY);
     try {
       let analyzer: ChordAnalyzer | null = null;
-      const cap = await startCapture((s) => analyzer?.push(s), keep);
+      const cap = await startCapture((s) => analyzer?.push(s), keep || (lyrics && hasKey));
       analyzer = new ChordAnalyzer(cap.sampleRate);
       analyzerRef.current = analyzer;
       captureRef.current = cap;
@@ -130,6 +154,7 @@ export function ListenPage() {
     captureRef.current = null;
     releaseRef.current();
     setProgress(0);
+    setStatus('Building the chord sheet…');
     setPhase('analyzing');
     const blob = cap ? await cap.stop() : null;
     if (discard || !a) {
@@ -141,12 +166,15 @@ export function ListenPage() {
     await new Promise((r) => setTimeout(r, 30));
     const result = a.finish();
     const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.');
-    makeDraft(result, blob ? [{ blob, name: `Listened ${stamp}.${extFor(blob.type)}` }] : []);
+    const name = `Listened ${stamp}.${blob ? extFor(blob.type) : 'webm'}`;
+    const words = result.chords.some((c) => c.chord !== 'N.C.') ? await getWords(blob, name) : null;
+    makeDraft(result, blob && keep ? [{ blob, name }] : [], '', words);
     setPhase('idle');
   };
 
   const analyzeFile = async (file: File) => {
     setErr(null);
+    setStatus('Listening to the file…');
     setPhase('analyzing');
     setProgress(0);
     try {
@@ -158,7 +186,10 @@ export function ListenPage() {
         setProgress(Math.min(1, (i + chunk) / samples.length));
         await new Promise((r) => setTimeout(r, 0));
       }
-      makeDraft(a.finish(), keep ? [{ blob: file, name: file.name }] : [], file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '));
+      setStatus('Building the chord sheet…');
+      const result = a.finish();
+      const words = result.chords.some((c) => c.chord !== 'N.C.') ? await getWords(file, file.name) : null;
+      makeDraft(result, keep ? [{ blob: file, name: file.name }] : [], file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), words);
     } catch (e) {
       setErr("Couldn't read that audio file" + (e instanceof Error && e.message ? `: ${e.message}` : '.'));
     } finally {
@@ -175,12 +206,20 @@ export function ListenPage() {
         <p className="muted" style={{ marginTop: -6 }}>
           Chords picked out by ear. Check them against the song (full band mixes usually need a few fixes), add a title, then save.
         </p>
+        {err && (
+          <div className="notice warn" style={{ marginBottom: 12 }}>
+            {err}
+          </div>
+        )}
         <Review
           song={draft.song}
           original={{ images: [], text: draft.original }}
           rawText={draft.raw}
           saveLabel="Save to library"
-          onCancel={() => setDraft(null)}
+          onCancel={() => {
+            setDraft(null);
+            setErr(null);
+          }}
           onSave={async (song) => {
             await saveSong(song, draft.files);
             setDraft(null);
@@ -210,6 +249,16 @@ export function ListenPage() {
             <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
             Keep the audio with the song (needed later for lyrics from audio)
           </label>
+          {hasKey ? (
+            <label className="row small">
+              <input type="checkbox" checked={lyrics} onChange={(e) => setLyrics(e.target.checked)} />
+              Write down the lyrics too (sends the audio to OpenAI speech-to-text)
+            </label>
+          ) : (
+            <p className="muted small" style={{ margin: 0 }}>
+              Want lyrics too? Add an OpenAI key in <Link to="/settings">Settings</Link>.
+            </p>
+          )}
           <div className="row">
             <span className="muted small">Have the song as a file?</span>
             <button className="btn" onClick={() => fileInput.current?.click()}>
@@ -264,7 +313,7 @@ export function ListenPage() {
 
       {phase === 'analyzing' && (
         <div className="card stack">
-          <div>{progress > 0 && progress < 1 ? 'Listening to the file…' : 'Building the chord sheet…'}</div>
+          <div>{status}</div>
           <div className="progress">
             <div style={{ width: `${Math.max(3, progress * 100)}%` }} />
           </div>

@@ -160,3 +160,11 @@ export function buildSheet(r: Pick<ListenResult, 'chords' | 'duration' | 'bpm' |
   }
   return { chordpro: cp.join('\n'), text: tx.join('\n') };
 }
+
+/** Chord-only ChordPro lines for the chords between two times (used between sung lines). */
+export function chordOnlyLines(chords: TimedChord[], from: number, to: number): string[] {
+  const inRange = chords.filter((c, i) => c.t < to && (chords[i + 1]?.t ?? Infinity) > from && !isNC(c.chord));
+  if (!inRange.length) return [];
+  const clipped = inRange.map((c) => ({ t: Math.max(c.t, from), chord: c.chord }));
+  return timeLines(clipped, to).map((l) => toChordProLine(l.items));
+}
